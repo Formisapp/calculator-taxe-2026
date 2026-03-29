@@ -1,0 +1,201 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans)}
+.wrap{padding:1rem 0}
+.section-title{font-size:13px;font-weight:500;color:var(--color-text-secondary);text-transform:uppercase;letter-spacing:.04em;margin-bottom:12px}
+.inputs-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:1.5rem}
+.input-block{display:flex;flex-direction:column;gap:6px}
+.input-block label{font-size:13px;color:var(--color-text-secondary)}
+.input-block input{padding:8px 10px;font-size:14px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:var(--color-background-secondary);color:var(--color-text-primary);font-family:var(--font-sans);width:100%}
+.input-block input:focus{outline:none;border-color:var(--color-border-primary)}
+.input-block .hint{font-size:11px;color:var(--color-text-tertiary)}
+.divid-row{display:flex;align-items:center;gap:12px;margin-bottom:1.5rem;padding:12px;background:var(--color-background-secondary);border-radius:var(--border-radius-md)}
+.divid-row label{font-size:13px;color:var(--color-text-secondary);white-space:nowrap}
+.divid-row input[type=range]{flex:1}
+.divid-row .val{font-size:13px;font-weight:500;color:var(--color-text-primary);min-width:40px;text-align:right}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:1.5rem}
+.card{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:14px}
+.card.best{border:2px solid var(--color-border-success)}
+.card-label{font-size:11px;font-weight:500;color:var(--color-text-secondary);margin-bottom:8px;display:flex;align-items:center;justify-content:space-between}
+.best-badge{font-size:10px;padding:2px 7px;border-radius:20px;background:var(--color-background-success);color:var(--color-text-success)}
+.card-net{font-size:22px;font-weight:500;color:var(--color-text-primary);margin-bottom:2px}
+.card-net-label{font-size:11px;color:var(--color-text-secondary);margin-bottom:12px}
+.card-rows{display:flex;flex-direction:column;gap:4px}
+.card-row{display:flex;justify-content:space-between;font-size:12px}
+.card-row span:first-child{color:var(--color-text-secondary)}
+.card-row span:last-child{color:var(--color-text-primary);font-weight:500}
+.card-divider{border:none;border-top:0.5px solid var(--color-border-tertiary);margin:8px 0}
+.disclaimer{font-size:11px;color:var(--color-text-tertiary);line-height:1.6;padding-top:8px;border-top:0.5px solid var(--color-border-tertiary)}
+</style>
+
+<div class="wrap">
+  <div class="section-title">Date de intrare</div>
+  <div class="inputs-grid">
+    <div class="input-block">
+      <label>Venituri anuale (lei)</label>
+      <input type="number" id="venituri" value="120000" step="1000" min="0">
+      <span class="hint">Cifra de afaceri / încasări totale</span>
+    </div>
+    <div class="input-block">
+      <label>Cheltuieli deductibile anuale (lei)</label>
+      <input type="number" id="cheltuieli" value="20000" step="1000" min="0">
+      <span class="hint">Fără salarii — acestea se calculează automat</span>
+    </div>
+  </div>
+
+  <div class="section-title">Distribuire dividende</div>
+  <div class="divid-row">
+    <label>Procent profit distribuit ca dividende</label>
+    <input type="range" id="divid-pct" min="0" max="100" value="100" step="5">
+    <span class="val" id="divid-val">100%</span>
+  </div>
+
+  <div class="section-title">Comparativ net în buzunar / an</div>
+  <div class="cards" id="cards"></div>
+
+  <p class="disclaimer">Calculator orientativ 2026 — salariu minim 4.050 lei, impozit dividende 16%, CASS dividende plafonat. SRL micro presupune 1 angajat la salariu minim. Consultați un contabil pentru decizii finale.</p>
+</div>
+
+<script>
+const SMIN = 4050;
+const COST_ANGAJAT_AN = 1560 * 12;
+
+function fmt(n){ return Math.round(n).toLocaleString('ro-RO') + ' lei'; }
+
+function cassDiv(divNet){
+  const p1 = 6*SMIN, p2 = 12*SMIN, p3 = 24*SMIN;
+  if(divNet < p1) return 0;
+  if(divNet < p2) return p1*0.10;
+  if(divNet < p3) return p2*0.10;
+  return p3*0.10;
+}
+
+function calcMicro(ven, chelt, dividPct){
+  const impVenit = ven * 0.01;
+  const costSalariat = COST_ANGAJAT_AN;
+  const profitNet = ven - chelt - impVenit - costSalariat;
+  if(profitNet <= 0) return { net: 0, rows: [['Profit net', fmt(0)], ['Observatie', 'Pierdere']] };
+  const dividBrut = profitNet * (dividPct/100);
+  const dividRamas = profitNet * (1 - dividPct/100);
+  const impDivid = dividBrut * 0.16;
+  const dividNet = dividBrut - impDivid;
+  const cassD = cassDiv(dividNet);
+  const netTotal = dividNet - cassD + dividRamas;
+  return {
+    net: netTotal,
+    rows: [
+      ['Venituri', fmt(ven)],
+      ['Impozit micro 1%', fmt(impVenit)],
+      ['Cost salariat min.', fmt(costSalariat)],
+      ['Cheltuieli', fmt(chelt)],
+      ['Profit net firmă', fmt(profitNet)],
+      null,
+      ['Dividende brute', fmt(dividBrut)],
+      ['Impozit dividende 16%', fmt(impDivid)],
+      ['CASS dividende', fmt(cassD)],
+    ]
+  };
+}
+
+function calcProfit(ven, chelt, dividPct){
+  const profitBrut = ven - chelt;
+  if(profitBrut <= 0) return { net: 0, rows: [['Profit brut', fmt(0)]] };
+  const impProfit = profitBrut * 0.16;
+  const profitNet = profitBrut - impProfit;
+  const dividBrut = profitNet * (dividPct/100);
+  const dividRamas = profitNet * (1 - dividPct/100);
+  const impDivid = dividBrut * 0.16;
+  const dividNet = dividBrut - impDivid;
+  const cassD = cassDiv(dividNet);
+  const netTotal = dividNet - cassD + dividRamas;
+  return {
+    net: netTotal,
+    rows: [
+      ['Venituri', fmt(ven)],
+      ['Cheltuieli', fmt(chelt)],
+      ['Profit brut', fmt(profitBrut)],
+      ['Impozit profit 16%', fmt(impProfit)],
+      ['Profit net firmă', fmt(profitNet)],
+      null,
+      ['Dividende brute', fmt(dividBrut)],
+      ['Impozit dividende 16%', fmt(impDivid)],
+      ['CASS dividende', fmt(cassD)],
+    ]
+  };
+}
+
+function calcPFA(ven, chelt){
+  const venitNet = ven - chelt;
+  if(venitNet <= 0) return { net: 0, rows: [['Venit net', fmt(0)]] };
+
+  let cass;
+  const p6 = 6*SMIN, p72 = 72*SMIN;
+  if(venitNet < p6) cass = p6*0.10;
+  else if(venitNet <= p72) cass = venitNet*0.10;
+  else cass = p72*0.10;
+
+  let cas = 0;
+  const p12 = 12*SMIN, p24 = 24*SMIN;
+  if(venitNet >= p12 && venitNet < p24) cas = p12*0.25;
+  else if(venitNet >= p24) cas = p24*0.25;
+
+  const bazaImpozit = venitNet - cass - cas;
+  const impozit = bazaImpozit > 0 ? bazaImpozit * 0.10 : 0;
+  const netTotal = venitNet - cass - cas - impozit;
+  return {
+    net: netTotal,
+    rows: [
+      ['Venituri', fmt(ven)],
+      ['Cheltuieli deductibile', fmt(chelt)],
+      ['Venit net', fmt(venitNet)],
+      null,
+      ['CASS 10%', fmt(cass)],
+      ['CAS 25%', fmt(cas)],
+      ['Impozit venit 10%', fmt(impozit)],
+    ]
+  };
+}
+
+function render(){
+  const ven = parseFloat(document.getElementById('venituri').value) || 0;
+  const chelt = parseFloat(document.getElementById('cheltuieli').value) || 0;
+  const dividPct = parseFloat(document.getElementById('divid-pct').value);
+  document.getElementById('divid-val').textContent = dividPct + '%';
+
+  const micro = calcMicro(ven, chelt, dividPct);
+  const profit = calcProfit(ven, chelt, dividPct);
+  const pfa = calcPFA(ven, chelt);
+
+  const results = [
+    { label: 'SRL micro (1%)', data: micro, id: 'micro' },
+    { label: 'SRL profit (16%)', data: profit, id: 'profit' },
+    { label: 'PFA sistem real', data: pfa, id: 'pfa' },
+  ];
+
+  const maxNet = Math.max(micro.net, profit.net, pfa.net);
+  const cardsEl = document.getElementById('cards');
+  cardsEl.innerHTML = results.map(r => {
+    const isBest = r.data.net === maxNet && maxNet > 0;
+    const rows = r.data.rows.map(row => {
+      if(!row) return '<hr class="card-divider">';
+      return `<div class="card-row"><span>${row[0]}</span><span>${row[1]}</span></div>`;
+    }).join('');
+    return `
+      <div class="card${isBest ? ' best' : ''}">
+        <div class="card-label">
+          ${r.label}
+          ${isBest ? '<span class="best-badge">cel mai avantajos</span>' : ''}
+        </div>
+        <div class="card-net">${fmt(r.data.net)}</div>
+        <div class="card-net-label">net în buzunar / an</div>
+        <div class="card-rows">${rows}</div>
+      </div>`;
+  }).join('');
+}
+
+document.getElementById('venituri').addEventListener('input', render);
+document.getElementById('cheltuieli').addEventListener('input', render);
+document.getElementById('divid-pct').addEventListener('input', render);
+render();
+</script>
